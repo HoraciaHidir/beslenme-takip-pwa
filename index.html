@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0c0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Beslenme" />
+  <title>Beslenme &amp; Antrenman Takip</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Çubuk & Tarih Gezinme -->
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="brand-title">Beslenme &amp; Spor</h1>
+      </div>
+      <div class="top-controls">
+        <button id="syncQueuePill" class="queue-pill hidden" type="button" title="Bekleyen kayıtları gönder">
+          <span class="queue-dot"></span>
+          <span id="syncQueueCount">0</span> bekliyor
+        </button>
+        <nav class="date-nav" aria-label="Gün seçimi">
+          <button id="prevDayBtn" class="date-nav-btn" type="button" aria-label="Önceki gün">&#x2039;</button>
+          <button id="todayJumpBtn" class="date-label" type="button" title="Bugüne dön">Bugün</button>
+          <button id="nextDayBtn" class="date-nav-btn" type="button" aria-label="Sonraki gün">&#x203A;</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Canlı Özet Kartı -->
+    <section class="summary-card" aria-label="Günlük canlı özet">
+      <div class="summary-hero">
+        <div class="hero-metric">
+          <span class="metric-label">Alınan Kalori</span>
+          <div class="metric-value-row">
+            <strong id="totalCaloriesEl" class="metric-value">0</strong>
+            <span class="metric-unit">kcal</span>
+          </div>
+        </div>
+        <div class="hero-metric hero-metric-right">
+          <span class="metric-label">Net Enerji Dengesi</span>
+          <div class="metric-value-row">
+            <strong id="netEnergyEl" class="metric-value net-balance">-2509</strong>
+            <span class="metric-unit">kcal</span>
+          </div>
+          <span id="expenditureSubEl" class="metric-sub">Harcama: 2509 kcal</span>
+        </div>
+      </div>
+
+      <!-- Protein Progress Bar -->
+      <div class="protein-box">
+        <div class="protein-header">
+          <span class="protein-title">Protein Hedefi</span>
+          <span id="proteinTextEl" class="protein-numbers">0.0g / 150g (0%)</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="150" aria-valuenow="0" id="proteinProgressBar">
+          <div id="proteinFillEl" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Karb, Yağ, Aktif Spor -->
+      <div class="macro-grid">
+        <div class="macro-item">
+          <span class="macro-label">Karb</span>
+          <strong id="totalCarbEl" class="macro-value">0.0 g</strong>
+        </div>
+        <div class="macro-item">
+          <span class="macro-label">Yağ</span>
+          <strong id="totalFatEl" class="macro-value">0.0 g</strong>
+        </div>
+        <div class="macro-item macro-sport">
+          <span class="macro-label">Aktif Spor</span>
+          <strong id="totalSportEl" class="macro-value">0 kcal</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Büyük Kategori Butonu -->
+    <section class="categories-section" aria-label="Hızlı ekleme kategorileri">
+      <div class="categories-grid">
+        <button class="cat-btn" type="button" data-action="preset" data-category="Rutin Yenenler">
+          <span class="cat-icon" aria-hidden="true">&#x1F357;</span>
+          <span class="cat-title">Rutin Yenenler</span>
+          <span class="cat-sub">10 hazır öğün</span>
+        </button>
+
+        <button class="cat-btn" type="button" data-action="preset" data-category="Kahve &amp; İçecek">
+          <span class="cat-icon" aria-hidden="true">&#x2615;</span>
+          <span class="cat-title">Kahve &amp; İçecek</span>
+          <span class="cat-sub">4 hızlı seçim</span>
+        </button>
+
+        <button class="cat-btn" type="button" data-action="preset" data-category="Alkoller">
+          <span class="cat-icon" aria-hidden="true">&#x1F37A;</span>
+          <span class="cat-title">Alkoller</span>
+          <span class="cat-sub">7 hazır içecek</span>
+        </button>
+
+        <button class="cat-btn" type="button" data-action="manual">
+          <span class="cat-icon" aria-hidden="true">&#x1F37D;&#xFE0F;</span>
+          <span class="cat-title">Manuel / KYK Yemeği</span>
+          <span class="cat-sub">Özel makro gir</span>
+        </button>
+
+        <button class="cat-btn cat-btn-sport" type="button" data-action="workout">
+          <span class="cat-icon" aria-hidden="true">&#x1F3CB;&#xFE0F;</span>
+          <span class="cat-title">Antrenman Ekle</span>
+          <span class="cat-sub">Güç / Koşu + SS Oku</span>
+        </button>
+
+        <button class="cat-btn cat-btn-note" type="button" data-action="note">
+          <span class="cat-icon" aria-hidden="true">&#x1F4DD;</span>
+          <span class="cat-title">Ekstra / Notlar</span>
+          <span class="cat-sub">Hızlı durum bildirimi</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Kayıt Listesi -->
+    <section class="logs-section" aria-label="Günlük kayıtlar">
+      <div class="logs-header">
+        <h2 id="logsTitleEl" class="logs-title">Bugünün Kayıtları</h2>
+        <span id="logsCountEl" class="logs-count">0 kayıt</span>
+      </div>
+      <div id="logsListEl" class="logs-list"></div>
+    </section>
+
+    <!-- Alt İşlem Çubuğu -->
+    <footer class="bottom-actions">
+      <button id="copyDayBtn" class="action-btn action-primary" type="button">Bugünü Kopyala</button>
+      <button id="exportCsvBtn" class="action-btn" type="button">CSV İndir</button>
+      <button id="openSettingsBtn" class="action-btn" type="button">Ayarlar</button>
+    </footer>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" aria-hidden="true"></div>
+
+  <!-- Hazır Menü Bottom-Sheet -->
+  <div id="presetSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="presetSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3 id="presetSheetTitle" class="sheet-title">Menü</h3>
+      <button class="sheet-close" type="button" data-close-sheet aria-label="Kapat">&times;</button>
+    </div>
+    <p class="sheet-hint">Tek dokunuşla anında eklenir.</p>
+    <div id="presetListEl" class="preset-list"></div>
+  </div>
+
+  <!-- Manuel / KYK Yemeği Bottom-Sheet -->
+  <div id="manualSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="manualSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3 id="manualSheetTitle" class="sheet-title">Manuel / KYK Yemeği</h3>
+      <button class="sheet-close" type="button" data-close-sheet aria-label="Kapat">&times;</button>
+    </div>
+    <form id="manualForm" class="sheet-form">
+      <label class="field">
+        <span>Yemek / Öğe Adı *</span>
+        <input id="manualNameInput" type="text" placeholder="Örn: KYK Mercimek Çorbası + Pilav" required />
+      </label>
+      <div class="form-grid-2">
+        <label class="field">
+          <span>Kalori (kcal) *</span>
+          <input id="manualCalInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" required />
+        </label>
+        <label class="field">
+          <span>Protein (g)</span>
+          <input id="manualProInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" />
+        </label>
+        <label class="field">
+          <span>Karbonhidrat (g)</span>
+          <input id="manualCarbInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" />
+        </label>
+        <label class="field">
+          <span>Yağ (g)</span>
+          <input id="manualFatInput" type="number" inputmode="decimal" min="0" step="any" placeholder="0" />
+        </label>
+      </div>
+      <label class="field">
+        <span>Not (Opsiyonel)</span>
+        <input id="manualNoteInput" type="text" placeholder="Örn: Akşam yemeği, az yağlı" />
+      </label>
+      <button class="submit-btn" type="submit">Öğünü Kaydet</button>
+    </form>
+  </div>
+
+  <!-- Antrenman Ekle Bottom-Sheet -->
+  <div id="workoutSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="workoutSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3 id="workoutSheetTitle" class="sheet-title">Antrenman Ekle</h3>
+      <button class="sheet-close" type="button" data-close-sheet aria-label="Kapat">&times;</button>
+    </div>
+    <form id="workoutForm" class="sheet-form">
+      <!-- Huawei Sağlık SS Yükle (İstemci İçi Ücretsiz OCR) -->
+      <div class="ocr-box">
+        <label class="ocr-upload-btn" for="huaweiSsInput">
+          <span>&#x1F4F7; Huawei Sağlık SS Yükle (Otomatik Oku)</span>
+          <input id="huaweiSsInput" type="file" accept="image/*" class="sr-only" />
+        </label>
+        <div id="ocrStatusWrap" class="ocr-status-wrap hidden">
+          <img id="ocrPreviewImg" class="ocr-preview-img hidden" alt="Yüklenen ekran görüntüsü önizlemesi" />
+          <div class="ocr-progress-col">
+            <span id="ocrStatusText" class="ocr-status-text">Hazırlanıyor...</span>
+            <div class="ocr-bar-track">
+              <div id="ocrBarFill" class="ocr-bar-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <details id="ocrRawDetails" class="ocr-raw-details hidden">
+          <summary>Okunan ham metni gör</summary>
+          <pre id="ocrRawText" class="ocr-raw-pre"></pre>
+        </details>
+      </div>
+
+      <div class="field">
+        <span>Antrenman Türü</span>
+        <div class="segmented" role="group" aria-label="Antrenman türü">
+          <button type="button" class="seg-btn active" data-workout-type="Güç">Güç</button>
+          <button type="button" class="seg-btn" data-workout-type="Koşu">Koşu</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Aktif Spor Kalorisi (kcal) *</span>
+        <input id="workoutCalInput" type="number" inputmode="decimal" min="1" step="any" placeholder="Örn: 420" required />
+      </label>
+
+      <label class="field">
+        <span>Not (Opsiyonel)</span>
+        <input id="workoutNoteInput" type="text" placeholder="Örn: Süre: 52 dk | Ort. Nabız: 138 bpm" />
+      </label>
+
+      <button class="submit-btn submit-btn-sport" type="submit">Antrenmanı Kaydet</button>
+    </form>
+  </div>
+
+  <!-- Ekstra / Notlar Bottom-Sheet -->
+  <div id="noteSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="noteSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3 id="noteSheetTitle" class="sheet-title">Ekstra / Notlar</h3>
+      <button class="sheet-close" type="button" data-close-sheet aria-label="Kapat">&times;</button>
+    </div>
+    <form id="noteForm" class="sheet-form">
+      <div class="field">
+        <span>Hızlı Etiket (Opsiyonel)</span>
+        <div class="chip-group" id="noteTagGroup">
+          <button type="button" class="chip-btn" data-note-tag="Tartı">Tartı</button>
+          <button type="button" class="chip-btn" data-note-tag="Açlık/Kriz">Açlık/Kriz</button>
+          <button type="button" class="chip-btn" data-note-tag="Uyku/Enerji">Uyku/Enerji</button>
+          <button type="button" class="chip-btn" data-note-tag="Genel Not">Genel Not</button>
+        </div>
+      </div>
+      <label class="field">
+        <span>Durum / Bildirim Notu *</span>
+        <textarea id="noteTextInput" rows="3" placeholder="Örn: Sabah aç karnına 78.4 kg çıktım veya akşam hafif tatlı krizi geldi..." required></textarea>
+      </label>
+      <button class="submit-btn submit-btn-note" type="submit">Notu Kaydet</button>
+    </form>
+  </div>
+
+  <!-- Ayarlar Bottom-Sheet -->
+  <div id="settingsSheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="settingsSheetTitle">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <h3 id="settingsSheetTitle" class="sheet-title">Ayarlar</h3>
+      <button class="sheet-close" type="button" data-close-sheet aria-label="Kapat">&times;</button>
+    </div>
+    <form id="settingsForm" class="sheet-form">
+      <label class="field">
+        <span>Google Apps Script Web App URL</span>
+        <input id="appsScriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </label>
+
+      <div class="form-grid-3">
+        <label class="field">
+          <span>Baz Met.</span>
+          <input id="baseMetInput" type="number" inputmode="numeric" min="0" step="1" required />
+        </label>
+        <label class="field">
+          <span>Sabit Akt.</span>
+          <input id="dailyActInput" type="number" inputmode="numeric" min="0" step="1" required />
+        </label>
+        <label class="field">
+          <span>Protein (g)</span>
+          <input id="proteinTargetInput" type="number" inputmode="numeric" min="1" step="1" required />
+        </label>
+      </div>
+
+      <div class="settings-inline-actions">
+        <button id="resetDefaultsBtn" class="ghost-btn" type="button">Varsayılanlara Sıfırla</button>
+        <button id="flushQueueBtn" class="ghost-btn hidden" type="button">Kuyruğu Gönder (<span id="settingsQueueCount">0</span>)</button>
+      </div>
+
+      <button class="submit-btn" type="submit">Ayarları Kaydet</button>
+    </form>
+
+    <details class="code-gs-box">
+      <summary>Google Sheets Apps Script (Code.gs) Kurulumu</summary>
+      <p class="code-gs-desc">
+        1. Google Sheets &rarr; <strong>Uzantılar &rarr; Apps Script</strong> açın.<br />
+        2. Aşağıdaki kodu yapıştırıp kaydedin.<br />
+        3. <strong>Dağıt &rarr; Yeni dağıtım &rarr; Web uygulaması</strong> seçin (Erişimi olanlar: <strong>Herkes</strong>) ve aldığınız URL'yi yukarıya yapıştırın.
+      </p>
+      <pre id="codeGsPreview" class="code-gs-pre"></pre>
+      <button id="copyCodeGsBtn" class="ghost-btn full-width" type="button">Code.gs Kodunu Kopyala</button>
+    </details>
+  </div>
+
+  <!-- Toast Bildirimi -->
+  <div id="toastEl" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastMsgEl" class="toast-msg"></span>
+    <button id="toastUndoBtn" class="toast-undo hidden" type="button">Geri Al</button>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
