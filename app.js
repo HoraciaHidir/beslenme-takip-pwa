@@ -40,25 +40,19 @@ function ensureHeaders_(sheet) {
   if (!idHeader) sheet.getRange(1, 11).setValue('ID');
 }
 
-function normDate_(val, tz) {
-  if (val instanceof Date) return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
-  return String(val || '').trim();
-}
-
-function normTime_(val, tz) {
-  if (val instanceof Date) return Utilities.formatDate(val, tz, 'HH:mm');
-  return String(val || '').trim();
-}
-
 function numClose_(a, b) {
-  return Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.05;
+  var pa = typeof a === 'number' ? a : (Number(String(a || 0).replace(',', '.')) || 0);
+  var pb = typeof b === 'number' ? b : (Number(String(b || 0).replace(',', '.')) || 0);
+  return Math.abs(pa - pb) < 0.05;
 }
 
 function deleteMatchingRow_(sheet, d) {
   var lastRow = sheet.getLastRow();
   if (lastRow <= 1) return false;
   var numCols = Math.max(sheet.getLastColumn(), 11);
-  var values = sheet.getRange(2, 1, lastRow - 1, numCols).getValues();
+  var range = sheet.getRange(2, 1, lastRow - 1, numCols);
+  var values = range.getValues();
+  var display = range.getDisplayValues();
   var targetId = String(d.id || '').trim();
 
   if (targetId) {
@@ -70,20 +64,28 @@ function deleteMatchingRow_(sheet, d) {
     }
   }
 
-  var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Europe/Istanbul';
+  var tDate = String(d.tarih || '').trim();
+  var tTime = String(d.saat || '').trim();
+  var tCat = String(d.kategori || '').trim();
+  var tItem = String(d.oge || '').trim();
+  var tNote = String(d.not || '').trim();
+
   for (var j = values.length - 1; j >= 0; j--) {
     var r = values[j];
+    var disp = display[j];
+    var rTime = String(disp[1] || '').trim();
+    var timeOk = tTime ? rTime.indexOf(tTime) === 0 : rTime === '';
     if (
-      normDate_(r[0], tz) === String(d.tarih || '').trim() &&
-      normTime_(r[1], tz) === String(d.saat || '').trim() &&
-      String(r[2] || '').trim() === String(d.kategori || '').trim() &&
-      String(r[3] || '').trim() === String(d.oge || '').trim() &&
+      String(disp[0] || '').trim() === tDate &&
+      timeOk &&
+      String(disp[2] || '').trim() === tCat &&
+      String(disp[3] || '').trim() === tItem &&
       numClose_(r[4], d.kalori) &&
       numClose_(r[5], d.protein) &&
       numClose_(r[6], d.karb) &&
       numClose_(r[7], d.yag) &&
       numClose_(r[8], d.aktifSpor) &&
-      String(r[9] || '').trim() === String(d.not || '').trim()
+      String(disp[9] || '').trim() === tNote
     ) {
       sheet.deleteRow(j + 2);
       return true;
