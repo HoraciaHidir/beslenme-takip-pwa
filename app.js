@@ -8,7 +8,7 @@
   };
 
   const DEFAULT_SETTINGS = {
-    appsScriptUrl: '',
+    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbzd5yASZOIusrdw9_9ekaVZRr8MCGJwB1jA9rpTg6FYC4aRJwJIf5ZmSjWEMp-PVjkk/exec',
     baseMetabolism: 2284,
     dailyActivityBase: 225,
     proteinTarget: 150
@@ -134,7 +134,12 @@
 
   /* ---- App State ---- */
   let logs = readJson(STORAGE_KEYS.LOGS, []);
-  let settings = { ...DEFAULT_SETTINGS, ...readJson(STORAGE_KEYS.SETTINGS, {}) };
+  const savedSettings = readJson(STORAGE_KEYS.SETTINGS, {});
+  let settings = {
+    ...DEFAULT_SETTINGS,
+    ...savedSettings,
+    appsScriptUrl: (savedSettings.appsScriptUrl || '').trim() || DEFAULT_SETTINGS.appsScriptUrl
+  };
   let syncQueue = readJson(STORAGE_KEYS.QUEUE, []);
   let selectedDate = getLocalDateStr();
   let selectedWorkoutType = 'Güç';
