@@ -17,19 +17,94 @@
   const UNDO_DELAY_MS = 3500;
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
 
-  const CODE_GS_SNIPPET = `function doPost(e) {
+  const CODE_GS_SNIPPET = `function jsonOut_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return jsonOut_({ status: 'ok', service: 'beslenme-takip' });
+}
+
+function ensureHeaders_(sheet) {
+  var headers = [
+    'Tarih', 'Saat', 'Kategori', 'Öğe',
+    'Kalori', 'Protein', 'Karb', 'Yağ', 'Aktif Spor', 'Not', 'ID'
+  ];
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    return;
+  }
+  var idHeader = String(sheet.getRange(1, 11).getValue() || '').trim();
+  if (!idHeader) sheet.getRange(1, 11).setValue('ID');
+}
+
+function normDate_(val, tz) {
+  if (val instanceof Date) return Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+  return String(val || '').trim();
+}
+
+function normTime_(val, tz) {
+  if (val instanceof Date) return Utilities.formatDate(val, tz, 'HH:mm');
+  return String(val || '').trim();
+}
+
+function numClose_(a, b) {
+  return Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.05;
+}
+
+function deleteMatchingRow_(sheet, d) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return false;
+  var numCols = Math.max(sheet.getLastColumn(), 11);
+  var values = sheet.getRange(2, 1, lastRow - 1, numCols).getValues();
+  var targetId = String(d.id || '').trim();
+
+  if (targetId) {
+    for (var i = values.length - 1; i >= 0; i--) {
+      if (String(values[i][10] || '').trim() === targetId) {
+        sheet.deleteRow(i + 2);
+        return true;
+      }
+    }
+  }
+
+  var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Europe/Istanbul';
+  for (var j = values.length - 1; j >= 0; j--) {
+    var r = values[j];
+    if (
+      normDate_(r[0], tz) === String(d.tarih || '').trim() &&
+      normTime_(r[1], tz) === String(d.saat || '').trim() &&
+      String(r[2] || '').trim() === String(d.kategori || '').trim() &&
+      String(r[3] || '').trim() === String(d.oge || '').trim() &&
+      numClose_(r[4], d.kalori) &&
+      numClose_(r[5], d.protein) &&
+      numClose_(r[6], d.karb) &&
+      numClose_(r[7], d.yag) &&
+      numClose_(r[8], d.aktifSpor) &&
+      String(r[9] || '').trim() === String(d.not || '').trim()
+    ) {
+      sheet.deleteRow(j + 2);
+      return true;
+    }
+  }
+  return false;
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
     var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var d = JSON.parse(raw);
 
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow([
-        'Tarih', 'Saat', 'Kategori', 'Öğe',
-        'Kalori', 'Protein', 'Karb', 'Yağ', 'Aktif Spor', 'Not'
-      ]);
+    if (d.action === 'delete') {
+      return jsonOut_({ status: 'ok', deleted: deleteMatchingRow_(sheet, d) });
     }
 
+    ensureHeaders_(sheet);
     sheet.appendRow([
       d.tarih || '',
       d.saat || '',
@@ -40,16 +115,14 @@
       Number(d.karb) || 0,
       Number(d.yag) || 0,
       Number(d.aktifSpor) || 0,
-      d.not || ''
+      d.not || '',
+      d.id || ''
     ]);
-
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: 'ok' }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonOut_({ status: 'ok' });
   } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: 'error', message: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonOut_({ status: 'error', message: String(err) });
+  } finally {
+    lock.releaseLock();
   }
 }`;
 
@@ -239,6 +312,8 @@
 
   function buildPayload(entry) {
     return {
+      action: 'add',
+      id: entry.id || '',
       tarih: entry.tarih,
       saat: entry.saat,
       kategori: entry.kategori,
@@ -639,13 +714,16 @@
     showToast(label, id);
   }
 
-  function deleteLocalEntry(id) {
+  async function deleteLocalEntry(id, isUndo = false) {
+    const entry = logs.find((item) => item.id === id);
     const pending = pendingTimers.get(id);
+    const wasPending = Boolean(pending);
     if (pending) {
       clearTimeout(pending.timerId);
       pendingTimers.delete(id);
     }
 
+    const hadQueuedAdd = syncQueue.some((q) => q.id === id);
     const prevQueueLen = syncQueue.length;
     syncQueue = syncQueue.filter((q) => q.id !== id);
     if (syncQueue.length !== prevQueueLen) {
@@ -658,6 +736,35 @@
 
     if (activeUndoId === id) {
       hideToast();
+    }
+
+    if (!entry || wasPending || hadQueuedAdd) {
+      if (!isUndo && entry) showToast('Kayıt silindi.');
+      return;
+    }
+
+    const url = (settings.appsScriptUrl || '').trim();
+    if (!url) {
+      if (!isUndo) showToast('Kayıt silindi.');
+      return;
+    }
+
+    const deletePayload = {
+      ...buildPayload(entry),
+      action: 'delete'
+    };
+
+    try {
+      const res = await sendPayloadToSheets(deletePayload, false);
+      if (res === 'offline') {
+        enqueuePayload(`del-${id}`, deletePayload);
+        if (!isUndo) showToast('Silindi (internet gelince tablodan kalkacak).');
+      } else if (!isUndo) {
+        showToast('Kayıt silindi (tablodan kaldırılıyor).');
+      }
+    } catch {
+      enqueuePayload(`del-${id}`, deletePayload);
+      if (!isUndo) showToast('Silindi (tablodan silme kuyruğa alındı).');
     }
   }
 
@@ -1185,7 +1292,7 @@
     el.toastUndoBtn.addEventListener('click', () => {
       if (activeUndoId) {
         const undoId = activeUndoId;
-        deleteLocalEntry(undoId);
+        deleteLocalEntry(undoId, true);
         showToast('Kayıt geri alındı.');
       }
     });
